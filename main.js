@@ -1,5 +1,5 @@
 // Thagoose v2 — all client behaviour, no libraries.
-import { initParticles } from "./gl.js?v=e11acb4d";
+import { initParticles } from "./gl.js?v=a4f66a69";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -423,12 +423,351 @@ async function loadRepos() {
   renderRepos();
 }
 
+/* ================= Roaming Chibi Mochi Goose ================= */
+let goosePet = null;
+function initGoosePet() {
+  const wrap = $("#goose-pet");
+  if (!wrap) return null;
+  const hit = $("[data-goose-hit]", wrap);
+  const sprite = $("[data-goose-sprite]", wrap);
+  const bubble = $("[data-goose-bubble]", wrap);
+  const body = $("[data-g-body]", wrap);
+  const wing = $("[data-g-wing]", wrap);
+  const beak = $("[data-g-beak]", wrap);
+  const sprout = $("[data-g-sprout]", wrap);
+  const legF = $("[data-g-legf]", wrap);
+  const legB = $("[data-g-legb]", wrap);
+  const eyeOpen = $('[data-g-eye="open"]', wrap);
+  const eyeWink = $('[data-g-eye="wink"]', wrap);
+  const eyeSleep = $('[data-g-eye="sleep"]', wrap);
+  const brow = $("[data-g-brow]", wrap);
+
+  const QUOTES_TH = [
+    "ก๊าบบ~ ♪",
+    "จ้างมนุษย์ผมได้นะ!",
+    "ลองกด Ctrl+K สิ!",
+    "ห่านไม่เคยหลับ!",
+    "อุ้มหนูได้นะ~",
+    "มีขนมปังมั้ย?",
+    "ดับเบิลคลิก = ซิ่ง!",
+  ];
+  const QUOTES_EN = [
+    "HONK~ ♪",
+    "Hire my human!",
+    "Try Ctrl+K!",
+    "Peace? Never.",
+    "Drag me around!",
+    "Got bread?",
+    "Double-click = zoomies!",
+  ];
+
+  const size = () => (innerWidth <= 640 ? 52 : 64);
+  let hidden = store.get("goose-hidden") === "1";
+  wrap.dataset.hidden = String(hidden);
+
+  let x = Math.min(innerWidth - 96, Math.max(24, innerWidth * 0.14));
+  let y = 0; // <= 0 (pixels above bottom baseline)
+  let vy = 0;
+  let dir = 1;
+  let squash = 0;
+  let mode = "walk"; // walk | pause | sleep
+  let modeUntil = performance.now() + 3800;
+  let chaseUntil = 0;
+  let honkUntil = 0;
+  let blinkUntil = 0;
+  let nextBlink = performance.now() + 2600;
+  let bubbleTimer = 0;
+  let lastActivity = performance.now();
+  let pointerX = innerWidth * 0.5;
+  let pointerY = innerHeight * 0.5;
+
+  let dragging = false;
+  let downX = 0, downY = 0, dragOffX = 0, dragOffY = 0, moved = false;
+  let lastClickAt = 0;
+
+  function mochiHonk(pitch = 480) {
+    try {
+      audio ||= new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain(), n = audio.currentTime;
+      o.type = "triangle";
+      o.frequency.setValueAtTime(pitch, n);
+      o.frequency.exponentialRampToValueAtTime(pitch * 1.18, n + 0.05);
+      o.frequency.exponentialRampToValueAtTime(pitch * 0.66, n + 0.22);
+      g.gain.setValueAtTime(0.0001, n);
+      g.gain.exponentialRampToValueAtTime(0.16, n + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, n + 0.24);
+      o.connect(g).connect(audio.destination);
+      o.start(); o.stop(n + 0.26);
+    } catch {}
+  }
+
+  function say(msg, ms = 1900) {
+    if (!bubble) return;
+    bubble.textContent = msg;
+    const w = size();
+    const shift = x < 68 ? 68 - x : x > innerWidth - w - 68 ? -(x - (innerWidth - w - 68)) : 0;
+    bubble.style.setProperty("--bx", `${shift.toFixed(0)}px`);
+    bubble.dataset.show = "true";
+    clearTimeout(bubbleTimer);
+    if (ms > 0) bubbleTimer = setTimeout(() => { if (mode !== "sleep") bubble.dataset.show = "false"; }, ms);
+  }
+
+  function wake() {
+    lastActivity = performance.now();
+    if (mode === "sleep") {
+      mode = "pause";
+      modeUntil = lastActivity + 1200;
+      wrap.dataset.sleep = "false";
+      bubble.dataset.show = "false";
+    }
+  }
+
+  function petHonk(customQuote) {
+    const now = performance.now();
+    wake();
+    honkUntil = now + 680;
+    vy = Math.min(vy, -330);
+    squash = -0.18;
+    mochiHonk(470 + Math.random() * 60);
+    if (scrollY < innerHeight * 0.55) {
+      particles?.scatter();
+      setTimeout(() => particles?.assemble(), 650);
+    }
+    const pool = lang() === "th" ? QUOTES_TH : QUOTES_EN;
+    say(customQuote || pool[(Math.random() * pool.length) | 0], 2000);
+  }
+
+  function zoomies() {
+    if (hidden) setHidden(false);
+    const now = performance.now();
+    wake();
+    chaseUntil = now + 5500;
+    honkUntil = now + 650;
+    vy = -360;
+    squash = -0.2;
+    mochiHonk(560);
+    say(t("ก๊าบซิ่ง!! ⚡", "ZOOMIES!! ⚡"), 2400);
+  }
+
+  function setHidden(v) {
+    hidden = v;
+    wrap.dataset.hidden = String(hidden);
+    store.set("goose-hidden", hidden ? "1" : "0");
+    if (!hidden) {
+      wake();
+      y = -140;
+      vy = 0;
+      say(t("มาแล้วก๊าบ~ ♪", "I'm baaack~ ♪"), 2000);
+      mochiHonk(500);
+    } else {
+      toast(t("เก็บน้องห่านเข้าเล้าแล้ว (เรียกคืนได้ใน Ctrl+K)", "Goose sent to bed (summon via Ctrl+K)"));
+    }
+  }
+
+  addEventListener("pointermove", (e) => {
+    pointerX = e.clientX;
+    pointerY = e.clientY;
+    lastActivity = performance.now();
+    if (mode === "sleep" && Math.hypot(pointerX - (x + size() / 2), pointerY - (innerHeight - 36)) < 90) {
+      wake();
+      vy = -180;
+      say(t("หืออ? 👀", "Huh? 👀"), 1300);
+    }
+  }, { passive: true });
+  addEventListener("scroll", () => { lastActivity = performance.now(); if (mode === "sleep" && Math.abs(velocity) > 8) wake(); }, { passive: true });
+  addEventListener("resize", () => { x = clamp(x, 14, Math.max(14, innerWidth - size() - 14)); });
+
+  hit.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    wake();
+    downX = e.clientX;
+    downY = e.clientY;
+    moved = false;
+    dragging = false;
+    dragOffX = e.clientX - x;
+    const baseBottom = innerHeight - 6 - size();
+    dragOffY = e.clientY - (baseBottom + y);
+    try { hit.setPointerCapture(e.pointerId); } catch {}
+  });
+
+  hit.addEventListener("pointermove", (e) => {
+    if (!hit.hasPointerCapture?.(e.pointerId)) return;
+    if (!moved && Math.hypot(e.clientX - downX, e.clientY - downY) > 6) {
+      moved = true;
+      dragging = true;
+      wrap.dataset.drag = "true";
+      say(t("ปล่อยน้าา! ><", "Put me down! ><"), 0);
+      mochiHonk(540);
+    }
+    if (dragging) {
+      const w = size();
+      const nx = clamp(e.clientX - dragOffX, 8, Math.max(8, innerWidth - w - 8));
+      if (Math.abs(nx - x) > 0.6) dir = nx > x ? 1 : -1;
+      x = nx;
+      const baseBottom = innerHeight - 6 - w;
+      y = clamp(e.clientY - dragOffY - baseBottom, -(innerHeight - w - 20), 0);
+      vy = 0;
+    }
+  });
+
+  function endPointer(e) {
+    if (hit.hasPointerCapture?.(e.pointerId)) {
+      try { hit.releasePointerCapture(e.pointerId); } catch {}
+    }
+    if (dragging) {
+      dragging = false;
+      wrap.dataset.drag = "false";
+      bubble.dataset.show = "false";
+      vy = 40;
+      return;
+    }
+    if (!moved) {
+      const now = performance.now();
+      if (now - lastClickAt < 420) {
+        lastClickAt = 0;
+        zoomies();
+      } else {
+        lastClickAt = now;
+        petHonk();
+      }
+    }
+  }
+  hit.addEventListener("pointerup", endPointer);
+  hit.addEventListener("pointercancel", endPointer);
+
+  let prev = performance.now();
+  (function loop(now) {
+    const dt = Math.min(0.05, (now - prev) / 1000);
+    prev = now;
+
+    if (!hidden) {
+      const w = size();
+      const minX = 16;
+      const maxX = Math.max(16, innerWidth - w - 16);
+      const isChase = now < chaseUntil && !dragging;
+      const isHonk = now < honkUntil;
+
+      wrap.dataset.chase = String(isChase);
+
+      // Auto-sleep after 24s of user inactivity
+      if (!dragging && !isChase && !isHonk && y === 0 && now - lastActivity > 24000) {
+        if (mode !== "sleep") {
+          mode = "sleep";
+          wrap.dataset.sleep = "true";
+          say("Zzz…", 0);
+        }
+      }
+
+      // Autonomous walk / pause state machine
+      if (!dragging && mode !== "sleep") {
+        if (isChase) {
+          const target = finePointer ? clamp(pointerX - w / 2, minX, maxX) : (dir > 0 ? maxX : minX);
+          const dx = target - x;
+          if (Math.abs(dx) > 8) {
+            dir = dx > 0 ? 1 : -1;
+            x += dir * (reduced ? 90 : 225) * dt;
+          } else if (!finePointer) {
+            dir *= -1;
+          }
+        } else if (now > modeUntil) {
+          if (mode === "walk") {
+            mode = "pause";
+            modeUntil = now + 1300 + Math.random() * 2000;
+            // Glance toward nearby pointer
+            if (finePointer && Math.abs(pointerX - (x + w / 2)) < 260) {
+              dir = pointerX > x + w / 2 ? 1 : -1;
+            }
+          } else {
+            mode = "walk";
+            if (Math.random() < 0.35) dir *= -1;
+            modeUntil = now + 3200 + Math.random() * 3800;
+          }
+        } else if (mode === "walk") {
+          const scrollBoost = Math.min(60, Math.abs(velocity) * 1.4);
+          x += dir * ((reduced ? 22 : 44) + scrollBoost) * dt;
+          if (x <= minX) { x = minX; dir = 1; }
+          if (x >= maxX) { x = maxX; dir = -1; }
+        }
+      }
+
+      // Vertical gravity & squishy Mochi landing
+      if (!dragging && (y < 0 || vy !== 0)) {
+        vy += 1750 * dt;
+        y += vy * dt;
+        if (y >= 0) {
+          y = 0;
+          if (vy > 200) {
+            squash = Math.min(0.32, vy / 1350);
+            vy = -vy * 0.22;
+            if (Math.abs(vy) < 55) vy = 0;
+          } else {
+            squash = Math.max(squash, 0.12);
+            vy = 0;
+          }
+        }
+      }
+      squash = lerp(squash, 0, 0.16);
+
+      // Blinking timer
+      if (now > nextBlink) {
+        blinkUntil = now + 150;
+        nextBlink = now + 2600 + Math.random() * 3400;
+      }
+      const isSleeping = mode === "sleep";
+      const isWink = dragging || isHonk;
+      const isBlink = !isSleeping && !isWink && now < blinkUntil;
+
+      eyeOpen?.classList.toggle("hidden", isSleeping || isWink || isBlink);
+      eyeWink?.classList.toggle("hidden", !isWink);
+      eyeSleep?.classList.toggle("hidden", !isSleeping && !isBlink);
+      brow?.classList.toggle("hidden", !isChase);
+
+      // Limb & body procedural animation
+      const moving = !dragging && !isSleeping && (isChase || mode === "walk" || Math.abs(velocity) > 12);
+      const tSec = now * 0.001;
+      const freq = dragging ? 26 : isChase ? 22 : 9.5;
+      const stride = (moving || dragging) && !reduced ? Math.sin(tSec * freq) : 0;
+      const breath = isSleeping ? Math.sin(tSec * 2.2) * 0.035 : 0;
+
+      const bob = dragging ? Math.sin(tSec * 14) * 2 : isSleeping ? 2.5 : moving ? -Math.abs(stride) * (isChase ? 3.6 : 2.1) : Math.sin(tSec * 2.6) * 0.7;
+      const tilt = dragging ? stride * 7 : isSleeping ? 5 : isChase ? 12 : isHonk ? -9 : moving ? stride * 3.2 : 0;
+      const wingRot = dragging || isHonk ? Math.sin(tSec * 30) * 28 - 18 : isChase ? Math.sin(tSec * 24) * 18 - 10 : Math.abs(velocity) > 20 ? Math.sin(tSec * 20) * 14 - 8 : 0;
+      const sproutRot = -tilt * 0.7 + (moving ? Math.sin(tSec * freq + 1) * 8 : 0);
+      const beakScale = isHonk ? 1.16 : 1;
+
+      wrap.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      const sx = dir * (1 + squash - breath * 0.5);
+      const sy = 1 - squash * 0.82 + breath;
+      sprite.style.transform = `scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+      if (body) body.style.transform = `translateY(${bob.toFixed(1)}px) rotate(${tilt.toFixed(1)}deg)`;
+      if (wing) wing.style.transform = `rotate(${wingRot.toFixed(1)}deg)`;
+      if (sprout) sprout.style.transform = `rotate(${sproutRot.toFixed(1)}deg)`;
+      if (beak) beak.style.transform = `scale(${beakScale})`;
+      if (legF) legF.style.transform = isSleeping ? "translateY(-2.5px)" : `rotate(${(stride * (dragging ? 36 : isChase ? 34 : 22)).toFixed(1)}deg)`;
+      if (legB) legB.style.transform = isSleeping ? "translateY(-2.5px)" : `rotate(${(-stride * (dragging ? 36 : isChase ? 34 : 22)).toFixed(1)}deg)`;
+    }
+
+    requestAnimationFrame(loop);
+  })(prev);
+
+  return {
+    isHidden: () => hidden,
+    toggle: () => setHidden(!hidden),
+    zoomies,
+    honk: petHonk,
+  };
+}
+
 /* ================= Command palette ================= */
 const palette = $("#palette"), pInput = $("#palette-input"), pList = $("#palette-list");
 let pItems = [], pIndex = 0;
 function commands() {
   const go = (id) => () => $(id)?.scrollIntoView({ behavior: "smooth" });
   const g1 = t("ไปที่", "Go to"), g2 = t("เปิดแอป", "Open app"), g3 = t("คำสั่ง", "Actions");
+  const extra = goosePet ? [
+    { group: g3, label: t("สั่งน้องห่านวิ่งซิ่ง!", "Goose zoomies!"), icon: "⚡", run: () => goosePet.zoomies() },
+    { group: g3, label: goosePet.isHidden() ? t("เรียกน้องห่านออกมาเดิน", "Summon roaming goose") : t("เก็บน้องห่านเข้าเล้า", "Send goose to bed"), icon: "🌱", run: () => goosePet.toggle() },
+  ] : [];
   return [
     { group: g1, label: t("ผลงาน", "Work"), icon: "II", run: go("#work") },
     { group: g1, label: t("เรื่องราว", "Story"), icon: "III", run: go("#about") },
@@ -437,7 +776,8 @@ function commands() {
     { group: g3, label: t("สลับโหมดมืด/สว่าง", "Toggle dark / light"), icon: "◐", run: toggleTheme },
     { group: g3, label: lang() === "th" ? "Switch to English" : "เปลี่ยนเป็นภาษาไทย", icon: "文", run: () => setLang(lang() === "th" ? "en" : "th") },
     { group: g3, label: t("คัดลอกอีเมล", "Copy email"), icon: "@", run: copyEmail },
-    { group: g3, label: "Honk!", icon: "🪿", run: honk },
+    { group: g3, label: "Honk!", icon: "🪿", run: () => { honk(); goosePet && !goosePet.isHidden() && goosePet.honk("HONK!!"); } },
+    ...extra,
   ];
 }
 function renderPalette() {
@@ -486,6 +826,7 @@ document.addEventListener("click", (e) => {
 });
 
 /* ================= Boot ================= */
+goosePet = initGoosePet();
 setLang(root.dataset.lang || "th");
 $("#year") && ($("#year").textContent = new Date().getFullYear());
 tick(); setInterval(tick, 15000);

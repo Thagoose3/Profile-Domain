@@ -3,6 +3,7 @@ import "../styles/global.css";
 import Nav from "../components/Nav.astro";
 import Palette from "../components/Palette.astro";
 import Preloader from "../components/Preloader.astro";
+import GoosePet from "../components/GoosePet.astro";
 import { profile } from "../data/site.js";
 const { title = `${profile.name} — ${profile.role.en}` } = Astro.props;
 const description = profile.intro.en;
@@ -43,6 +44,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <slot />
     </main>
     <Palette />
+    <GoosePet />
     <script>
       import "../scripts/main.js";
     </script>
