@@ -1,5 +1,5 @@
 // Thagoose v2 — all client behaviour, no libraries.
-import { initParticles } from "./gl.js?v=a4f66a69";
+import { initParticles } from "./gl.js?v=2a178b8f";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -137,6 +137,91 @@ function setLang(l) {
   requestAnimationFrame(measureRail);
 }
 $$("[data-theme-toggle]").forEach((b) => b.addEventListener("click", toggleTheme));
+
+/* ================= Christmas mode ================= */
+// <html data-festive="on|off"> is decided before paint in Layout.astro
+// (auto 1 Dec – 6 Jan Bangkok). Here: the ❄ toggle, snowfall and lights.
+const festiveOn = () => root.dataset.festive === "on";
+const snow = (() => {
+  const cv = $("#snow");
+  if (!cv) return { start() {}, stop() {} };
+  const ctx = cv.getContext("2d");
+  let flakes = [], raf = 0, w = 0, h = 0, dpr = 1, wind = 0, windT = 0, lastX = null;
+  function size() {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    w = innerWidth; h = innerHeight;
+    cv.width = w * dpr; cv.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.round(Math.min(160, (w * h) / 9000));
+    while (flakes.length < n) flakes.push(make(true));
+    flakes.length = n;
+  }
+  function make(anywhere) {
+    const z = Math.random(); // depth: 0 far … 1 near
+    return {
+      x: Math.random() * w,
+      y: anywhere ? Math.random() * h : -10,
+      r: 0.8 + z * 2.6,
+      vy: 0.35 + z * 1.1,
+      sway: Math.random() * Math.PI * 2,
+      sw: 0.004 + Math.random() * 0.012,
+      a: 0.35 + z * 0.55,
+    };
+  }
+  addEventListener("pointermove", (e) => {
+    if (lastX !== null) windT = Math.max(-3, Math.min(3, (e.clientX - lastX) * 0.08));
+    lastX = e.clientX;
+  });
+  function frame() {
+    raf = requestAnimationFrame(frame);
+    wind += (windT - wind) * 0.03;
+    windT *= 0.96;
+    const light = root.dataset.theme === "light";
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = light ? "rgba(110,140,170,1)" : "rgba(255,255,255,1)";
+    for (const f of flakes) {
+      f.sway += f.sw;
+      f.x += Math.sin(f.sway) * 0.4 + wind * (0.4 + f.r / 3);
+      f.y += f.vy;
+      if (f.y > h + 8) Object.assign(f, make(false));
+      if (f.x > w + 8) f.x = -8; else if (f.x < -8) f.x = w + 8;
+      ctx.globalAlpha = f.a * (light ? 0.7 : 1);
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  addEventListener("resize", () => raf && size());
+  document.addEventListener("visibilitychange", () => {
+    if (!festiveOn()) return;
+    if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (!raf) frame();
+  });
+  return {
+    start() { if (raf) return; size(); frame(); },
+    stop() { cancelAnimationFrame(raf); raf = 0; ctx.clearRect(0, 0, w, h); },
+  };
+})();
+function placeLights() {
+  const lights = $(".xmas-lights"), nav = $("#nav");
+  if (lights && nav) lights.style.top = `${nav.offsetHeight - 6}px`;
+}
+function setFestive(on, save) {
+  root.dataset.festive = on ? "on" : "off";
+  if (save) store.set("festive", `${on ? "on" : "off"}:${root.dataset.festiveKey || ""}`);
+  $$("[data-festive-toggle]").forEach((b) => b.setAttribute("aria-pressed", String(on)));
+  particles?.setFestive?.(on);
+  on ? snow.start() : snow.stop();
+  placeLights();
+  requestAnimationFrame(measureRail);
+}
+const toggleFestive = () => {
+  const on = !festiveOn();
+  setFestive(on, true);
+  toast(on ? t("🎄 เปิดโหมดคริสต์มาส", "🎄 Christmas mode on") : t("ปิดโหมดคริสต์มาส", "Christmas mode off"));
+};
+$$("[data-festive-toggle]").forEach((b) => b.addEventListener("click", toggleFestive));
+addEventListener("resize", placeLights);
 $$("[data-lang-btn]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.langBtn)));
 
 /* ================= Toast / email / honk ================= */
@@ -774,6 +859,7 @@ function commands() {
     { group: g1, label: t("ติดต่อ", "Contact"), icon: "IV", run: go("#contact") },
     ...$$("[data-project]").map((el) => ({ group: g2, label: el.dataset.title, icon: el.dataset.icon, run: () => window.open(el.dataset.live, "_blank") })),
     { group: g3, label: t("สลับโหมดมืด/สว่าง", "Toggle dark / light"), icon: "◐", run: toggleTheme },
+    { group: g3, label: festiveOn() ? t("ปิดโหมดคริสต์มาส", "Turn off Christmas mode") : t("เปิดโหมดคริสต์มาส", "Turn on Christmas mode"), icon: "❄", run: toggleFestive },
     { group: g3, label: lang() === "th" ? "Switch to English" : "เปลี่ยนเป็นภาษาไทย", icon: "文", run: () => setLang(lang() === "th" ? "en" : "th") },
     { group: g3, label: t("คัดลอกอีเมล", "Copy email"), icon: "@", run: copyEmail },
     { group: g3, label: "Honk!", icon: "🪿", run: () => { honk(); goosePet && !goosePet.isHidden() && goosePet.honk("HONK!!"); } },
@@ -844,10 +930,12 @@ if (canvas) {
       particles = p;
       if (!p) throw new Error("no webgl");
       p.setTheme(root.dataset.theme === "light");
+      p.setFestive?.(festiveOn());
     })
     .catch(() => $("#gl-fallback")?.classList.remove("hidden"))
     .finally(runPreloader);
 } else {
   runPreloader();
 }
+setFestive(festiveOn(), false);
 window.__site = { get particles() { return particles; }, honk };

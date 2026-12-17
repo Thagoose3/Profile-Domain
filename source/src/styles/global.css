@@ -380,3 +380,67 @@ html[data-lang="th"] .split .w { padding-top: 0.18em; margin-top: -0.18em; }
 .goose-pet[data-sleep="true"] .goose-bubble::after {
   border-top-color: var(--surface);
 }
+
+/* ================= Christmas mode ================= */
+html:not([data-festive="on"]) .festive-only { display: none !important; }
+html[data-festive="on"] .festive-hide { display: none !important; }
+html:not([data-festive="on"]) .festive-only-svg { display: none; }
+html[data-festive="on"] .festive-hide-svg { display: none; }
+
+/* string lights hanging under the nav */
+.xmas-lights {
+  position: fixed;
+  top: 64px;
+  left: 0;
+  right: 0;
+  height: 26px;
+  z-index: 39;
+  pointer-events: none;
+}
+.xmas-wire { position: absolute; inset: 0 0 auto 0; width: 100%; height: 18px; }
+.xmas-wire path { fill: none; stroke: color-mix(in srgb, var(--ink) 35%, transparent); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.xmas-bulb {
+  position: absolute;
+  top: 9px;
+  width: 7px;
+  height: 11px;
+  margin-left: -3.5px;
+  border-radius: 45% 45% 50% 50% / 40% 40% 60% 60%;
+  background: var(--c);
+  box-shadow: 0 0 10px 2px var(--c);
+  animation: bulb 2.2s ease-in-out infinite;
+  animation-delay: calc(var(--d) * -1);
+}
+.xmas-bulb::before {
+  content: "";
+  position: absolute;
+  left: 1.5px;
+  top: -3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+@keyframes bulb {
+  0%, 100% { opacity: 1; box-shadow: 0 0 12px 3px var(--c); }
+  50% { opacity: 0.35; box-shadow: 0 0 2px 0 var(--c); }
+}
+
+/* snow layer over the whole page */
+#snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 38;
+  pointer-events: none;
+}
+
+/* festive accents */
+html[data-festive="on"] .accent-grad {
+  background: linear-gradient(100deg, #ff4d5e 10%, #ffd166 50%, #3ddc84 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+html[data-festive="on"] [data-festive-toggle] { color: #5ee6ff; }
+@media (max-width: 640px) { .xmas-bulb:nth-of-type(2n) { display: none; } }

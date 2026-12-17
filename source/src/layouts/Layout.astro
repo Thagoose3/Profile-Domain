@@ -3,6 +3,7 @@ import "../styles/global.css";
 import Nav from "../components/Nav.astro";
 import Palette from "../components/Palette.astro";
 import Preloader from "../components/Preloader.astro";
+import Festive from "../components/Festive.astro";
 import GoosePet from "../components/GoosePet.astro";
 import { profile } from "../data/site.js";
 const { title = `${profile.name} — ${profile.role.en}` } = Astro.props;
@@ -29,6 +30,15 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
         var d = document.documentElement, s = {};
         try { s.t = localStorage.getItem("theme"); s.l = localStorage.getItem("lang"); } catch (e) {}
         d.dataset.theme = s.t || "dark";
+        // Christmas: auto 1 Dec – 6 Jan (Bangkok). A visitor's own on/off
+        // choice is saved per season ("on:2026"), so it never sticks into July.
+        var bkk = new Date(Date.now() + 7 * 3600e3), mo = bkk.getUTCMonth(), dy = bkk.getUTCDate();
+        var season = (mo === 11) || (mo === 0 && dy <= 6);
+        var key = String(mo === 11 ? bkk.getUTCFullYear() : bkk.getUTCFullYear() - 1);
+        try { s.f = (localStorage.getItem("festive") || "").split(":"); } catch (e) { s.f = []; }
+        var chosen = s.f[1] === key ? s.f[0] : "";
+        d.dataset.festive = chosen || (season ? "on" : "off");
+        d.dataset.festiveKey = key;
         var l = s.l || ((navigator.language || "").toLowerCase().startsWith("th") ? "th" : "en");
         d.dataset.lang = l; d.lang = l;
       })();
@@ -40,6 +50,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     <div class="cursor-ring" aria-hidden="true"><span></span></div>
     <div class="cursor-dot" aria-hidden="true"></div>
     <Nav />
+    <Festive />
     <main>
       <slot />
     </main>

@@ -1,11 +1,19 @@
 ---
 const items = ["Web apps", "Goose games", "AI tools", "Daily rituals", "Small delights"];
 const row = [...items, ...items, ...items];
+const xmas = ["Merry Christmas", "Ho ho honk", "Happy holidays", "New year, new apps", "Snow & code"];
+const xrow = [...xmas, ...xmas, ...xmas];
 ---
 <div class="relative overflow-hidden border-y border-line py-8" aria-hidden="true">
   <div class="marquee-track flex w-max gap-12 whitespace-nowrap" data-marquee>
+    {xrow.map((it, i) => (
+      <span class="festive-only flex items-center gap-12 font-display text-[clamp(2.6rem,7vw,6.5rem)] font-bold uppercase leading-none tracking-tight">
+        <span class={i % 2 ? "outline-text" : ""}>{it}</span>
+        <span class="text-[0.5em]">{["🎄", "❄", "🎁", "⭐", "🦆"][i % 5]}</span>
+      </span>
+    ))}
     {row.map((it, i) => (
-      <span class="flex items-center gap-12 font-display text-[clamp(2.6rem,7vw,6.5rem)] font-bold uppercase leading-none tracking-tight">
+      <span class="festive-hide flex items-center gap-12 font-display text-[clamp(2.6rem,7vw,6.5rem)] font-bold uppercase leading-none tracking-tight">
         <span class={i % 2 ? "outline-text" : ""}>{it}</span>
         <span class="text-[0.5em] text-beak">✦</span>
       </span>

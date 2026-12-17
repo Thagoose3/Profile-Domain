@@ -15,6 +15,7 @@ uniform float uAspect;
 uniform float uSize;
 uniform float uPixel;
 uniform float uTextScale;
+uniform float uSnow;
 varying float vRand;
 varying float vMix;
 varying float vEmber;
@@ -44,6 +45,11 @@ void main(){
   vec3 e = vec3((aRand.y - 0.5) * 3.4 + sin(uTime * 0.7 + aRand.w * 30.0) * 0.12 * life,
                 -1.25 + life * 2.6,
                 (aRand.w - 0.5) * 1.2);
+  // festive: embers become snowflakes drifting down
+  vec3 sn = vec3((aRand.y - 0.5) * 3.6 + sin(uTime * 0.9 + aRand.w * 40.0) * 0.18,
+                 1.3 - life * 2.7,
+                 (aRand.w - 0.5) * 1.2);
+  e = mix(e, sn, uSnow);
   p = mix(p, e, ember);
   vEmber = ember * sin(life * 3.14159);
 
@@ -79,6 +85,8 @@ precision mediump float;
 uniform vec3 uColA;
 uniform vec3 uColB;
 uniform vec3 uColC;
+uniform vec3 uSnowCol;
+uniform float uSnowF;
 uniform float uAlpha;
 varying float vRand;
 varying float vMix;
@@ -90,7 +98,7 @@ void main(){
   float a = smoothstep(0.5, 0.0, d);
   vec3 col = vRand < 0.55 ? uColA : (vRand < 0.85 ? uColB : uColC);
   float alpha = a * uAlpha * (0.5 + vMix * 0.5);
-  if (vEmber > 0.0) { col = uColB; alpha = a * vEmber * 0.9; }
+  if (vEmber > 0.0) { col = mix(uColB, uSnowCol, uSnowF); alpha = a * mix(vEmber * 0.9, 0.55 + vEmber * 0.45, uSnowF); }
   gl_FragColor = vec4(col, alpha);
 }`;
 
@@ -174,7 +182,7 @@ export async function initParticles(canvas, opts = {}) {
   attr("aRand", rand, 4);
 
   const U = {};
-  ["uTextScale", "uTime", "uMix", "uScroll", "uMouse", "uMouseActive", "uAspect", "uSize", "uPixel", "uColA", "uColB", "uColC", "uAlpha"].forEach(
+  ["uTextScale", "uTime", "uMix", "uScroll", "uMouse", "uMouseActive", "uAspect", "uSize", "uPixel", "uColA", "uColB", "uColC", "uAlpha", "uSnow", "uSnowCol", "uSnowF"].forEach(
     (n) => (U[n] = gl.getUniformLocation(prog, n))
   );
 
@@ -195,23 +203,28 @@ export async function initParticles(canvas, opts = {}) {
   resize();
   addEventListener("resize", resize);
 
+  let festive = false;
   function setTheme(light) {
     state.light = light;
     gl.enable(gl.BLEND);
-    if (light) {
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.uniform3fv(U.uColA, hex("#0b0d12"));
-      gl.uniform3fv(U.uColB, hex("#ff5a0a"));
-      gl.uniform3fv(U.uColC, hex("#0098b8"));
-      gl.uniform1f(U.uAlpha, 0.85);
-    } else {
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-      gl.uniform3fv(U.uColA, hex("#eef1f5"));
-      gl.uniform3fv(U.uColB, hex("#ff6a1a"));
-      gl.uniform3fv(U.uColC, hex("#5ee6ff"));
-      gl.uniform1f(U.uAlpha, 0.9);
-    }
+    if (light) gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    else gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    const pal = festive
+      ? (light ? ["#0b0d12", "#d62839", "#1f8a4c"] : ["#f8fafc", "#ff4d5e", "#3ddc84"])
+      : (light ? ["#0b0d12", "#ff5a0a", "#0098b8"] : ["#eef1f5", "#ff6a1a", "#5ee6ff"]);
+    gl.uniform3fv(U.uColA, hex(pal[0]));
+    gl.uniform3fv(U.uColB, hex(pal[1]));
+    gl.uniform3fv(U.uColC, hex(pal[2]));
+    gl.uniform1f(U.uAlpha, light ? 0.85 : 0.9);
+    gl.uniform1f(U.uSnow, festive ? 1 : 0);
+    gl.uniform1f(U.uSnowF, festive ? 1 : 0);
+    gl.uniform3fv(U.uSnowCol, hex(light ? "#7f9bb5" : "#ffffff"));
   }
+  function setFestive(on) {
+    festive = !!on;
+    setTheme(state.light);
+  }
+
   setTheme(document.documentElement.dataset.theme === "light");
 
   addEventListener("pointermove", (e) => {
@@ -247,6 +260,7 @@ export async function initParticles(canvas, opts = {}) {
     scatter: () => (state.mixTarget = 0),
     setScroll: (v) => (state.scroll = v),
     setTheme,
+    setFestive,
     // for tests
     _jump: () => (state.mix = state.mixTarget),
   };

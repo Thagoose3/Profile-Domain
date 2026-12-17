@@ -1,0 +1,13 @@
+---
+// Christmas decorations. Only visible when <html data-festive="on">
+// (auto 1 Dec – 6 Jan Bangkok time, or toggled with the ❄ button).
+const colors = ["#ff4d5e", "#3ddc84", "#ffd166", "#5ee6ff", "#ff9f43"];
+const bulbs = Array.from({ length: 36 }, (_, i) => ({ c: colors[i % colors.length], d: (i * 0.37) % 2.2 }));
+---
+<div class="festive-only xmas-lights" aria-hidden="true">
+  <svg class="xmas-wire" viewBox="0 0 1000 24" preserveAspectRatio="none"><path d="M0 4 Q 13.9 20 27.8 4 T 55.6 4 T 83.3 4 T 111 4 T 139 4 T 167 4 T 194 4 T 222 4 T 250 4 T 278 4 T 306 4 T 333 4 T 361 4 T 389 4 T 417 4 T 444 4 T 472 4 T 500 4 T 528 4 T 556 4 T 583 4 T 611 4 T 639 4 T 667 4 T 694 4 T 722 4 T 750 4 T 778 4 T 806 4 T 833 4 T 861 4 T 889 4 T 917 4 T 944 4 T 972 4 T 1000 4" /></svg>
+  {bulbs.map((b, i) => (
+    <span class="xmas-bulb" style={`--c:${b.c};--d:${b.d}s;left:${((i + 0.5) / bulbs.length) * 100}%`}></span>
+  ))}
+</div>
+<canvas id="snow" class="festive-only" aria-hidden="true"></canvas>
